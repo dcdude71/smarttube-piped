@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the Piped subscription sync (fork addition, kept in its own file). -->
+<resources>
+    <string name="piped_sync_title">Piped sync</string>
+    <string name="piped_enable">Sync subscriptions with Piped</string>
+    <string name="piped_login">Log in to a Piped server</string>
+    <string name="piped_logout">Log out (%1$s on %2$s)</string>
+    <string name="piped_sync_now">Sync now</string>
+    <string name="piped_syncing">Syncing with Piped…</string>
+    <string name="piped_server">Piped API URL</string>
+    <string name="piped_server_hint">API address, e.g. https://pipedapi.example.com</string>
+    <string name="piped_username">Piped username</string>
+    <string name="piped_password">Piped password</string>
+    <string name="piped_login_ok">Logged in as %1$s</string>
+    <string name="piped_login_failed">Login failed: %1$s</string>
+    <string name="piped_not_logged_in">Not logged in</string>
+    <string name="piped_never_synced">Not synced yet</string>
+    <string name="piped_sync_ok">%1$d subscriptions. From Piped: +%2$d −%3$d. To Piped: +%4$d −%5$d</string>
+    <string name="piped_sync_failed">Sync failed: %1$s</string>
+    <string name="piped_sync_auth_error">Piped login expired: log in again</string>
+</resources>
