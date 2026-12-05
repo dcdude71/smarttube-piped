@@ -112,7 +112,7 @@ jobs:
         if: steps.version.outputs.needed != 'false'
         run: git submodule update --init --recursive --depth 1
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         if: steps.version.outputs.needed != 'false'
         with:
           distribution: temurin
