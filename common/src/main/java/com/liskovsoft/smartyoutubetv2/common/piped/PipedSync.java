@@ -35,7 +35,8 @@ import java.util.concurrent.TimeUnit;
  * last successful sync ("snapshot"). Whatever was added or removed on one side since the snapshot
  * is applied to the other side. The first sync merges both lists without removing anything.
  *
- * Runs at app start and then every {@link #INTERVAL_MINUTES} minutes while the app is running.
+ * Runs at app start, every {@link #INTERVAL_MINUTES} minutes while the app is running, and within
+ * {@link #LOCAL_CHECK_SECONDS} seconds of a subscription change on the TV.
  */
 public final class PipedSync {
     private static final String TAG = "PipedSync";
@@ -48,6 +49,7 @@ public final class PipedSync {
     private static final String KEY_LAST_SYNC = "last_sync";
     private static final String KEY_LAST_RESULT = "last_result";
     private static final long INTERVAL_MINUTES = 30;
+    private static final long LOCAL_CHECK_SECONDS = 60;
 
     public interface Callback {
         void onResult(String message);
@@ -86,6 +88,17 @@ public final class PipedSync {
                 Log.d(TAG, result);
             }
         }, 10, INTERVAL_MINUTES * 60, TimeUnit.SECONDS);
+
+        // Push TV-side changes quickly: a cheap local check every minute, syncing only on a change
+        mExecutor.scheduleWithFixedDelay(() -> {
+            try {
+                if (isEnabled() && isLoggedIn() && hasLocalChanges()) {
+                    Log.d(TAG, syncSafely());
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Local change check failed", e);
+            }
+        }, LOCAL_CHECK_SECONDS, LOCAL_CHECK_SECONDS, TimeUnit.SECONDS);
     }
 
     public void syncNow(Callback callback) {
@@ -180,13 +193,7 @@ public final class PipedSync {
 
         PipedApi api = new PipedApi(getApiUrl(), mPrefs.getString(KEY_TOKEN, null));
         ItemGroup localGroup = getLocalSubscriptions();
-
-        Set<String> local = new HashSet<>();
-        for (Item item : localGroup.getItems()) {
-            if (item.getChannelId() != null) {
-                local.add(item.getChannelId());
-            }
-        }
+        Set<String> local = channelIds(localGroup);
 
         Map<String, PipedApi.Channel> remoteChannels = new HashMap<>();
         for (PipedApi.Channel channel : api.getSubscriptions()) {
@@ -254,6 +261,22 @@ public final class PipedSync {
         writeSnapshot(result);
 
         return mContext.getString(R.string.piped_sync_ok, result.size(), pulled, removedHere, pushed, removedThere);
+    }
+
+    /** True when the TV's subscriptions differ from the last synced list. */
+    private boolean hasLocalChanges() {
+        Set<String> snapshot = readSnapshot();
+        return snapshot == null || !snapshot.equals(channelIds(getLocalSubscriptions()));
+    }
+
+    private static Set<String> channelIds(ItemGroup group) {
+        Set<String> ids = new HashSet<>();
+        for (Item item : group.getItems()) {
+            if (item.getChannelId() != null) {
+                ids.add(item.getChannelId());
+            }
+        }
+        return ids;
     }
 
     /**
