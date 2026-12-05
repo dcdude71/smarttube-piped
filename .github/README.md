@@ -1,0 +1,59 @@
+# SmartTube Piped
+
+An unofficial fork of [SmartTube](https://github.com/yuliskov/SmartTube) that syncs your
+subscriptions with a [Piped](https://github.com/TeamPiped/Piped) account, so the TV, your phone
+([LibreTube](https://github.com/libre-tube/LibreTube)) and the Piped web page share one
+subscription list, without a Google account.
+
+Everything else is stock SmartTube. This fork follows SmartTube's **stable** releases and is
+rebuilt automatically when a new one comes out.
+
+> Not affiliated with SmartTube or Piped. Please report problems with the sync here, not to the
+> SmartTube project.
+
+## Install
+
+1. Download the APK for your device from the [latest release](../../releases/latest).
+   Most Android TV boxes (NVIDIA Shield, Chromecast with Google TV, Fire TV 4K) use
+   `arm64-v8a`; if unsure, use `armeabi-v7a`.
+2. Install it with your usual sideloading tool. It is a separate app called **SmartTube Piped**
+   and installs next to the official SmartTube, which keeps working as before.
+
+Updates arrive through SmartTube's built-in updater, from this repository's releases.
+
+## Set up the sync
+
+1. Don't sign in to a Google account in SmartTube Piped. The sync uses SmartTube's local
+   subscriptions, which it only uses when no Google account is signed in.
+2. Open **Settings → Piped sync → Log in to a Piped server** and enter your Piped **API** URL
+   (for example `https://pipedapi.example.com`), username and password.
+
+The first sync merges both lists and never removes anything. After that:
+
+- Subscribing or unsubscribing on the TV reaches Piped within about a minute.
+- Changes made in Piped (web page, LibreTube) reach the TV at app start, every 30 minutes,
+  or right away with **Settings → Piped sync → Sync now**.
+
+Only subscriptions are synced. Playlists and watch history are not.
+
+The Piped API must be reachable without an extra login page in front of it (such as Cloudflare
+Access): the app only sends Piped's own login token.
+
+## How it works
+
+The fork is kept small so it can follow upstream with little effort:
+
+- `common/src/main/java/.../common/piped/`: the Piped API client, the sync and the settings
+  screen. The sync is a three-way merge of the TV's list, the Piped list and the list after the
+  last sync, so it knows which side added or removed a channel.
+- Three lines in upstream files: the settings entry, the start-up hook and the `stpiped` build
+  variant (own app id, name and update URL).
+- `.github/workflows/piped-release.yml`: daily, checks for a new upstream stable release,
+  rebases the fork onto it, builds the signed APKs and publishes them with the update manifest.
+
+Build locally with JDK 17: `./gradlew :smarttubetv:assembleStpipedDebug`.
+
+## License
+
+MIT, like SmartTube. Copyright (c) 2020-present yuliskov; Piped sync additions by dcdude71.
+See [LICENSE](../LICENSE).
