@@ -1,0 +1,181 @@
+# SmartTube Piped: follow upstream stable releases automatically.
+#
+# Daily (and on demand):
+#   1. Find the newest upstream stable tag (like 32.80s) in yuliskov/SmartTube.
+#   2. If the branch isn't based on it yet, rebase the fork's commits onto it and push.
+#      A rebase conflict fails the run (GitHub emails the repo owner); nothing is released
+#      and TVs stay on the last good version.
+#   3. If this version has no release yet, build the signed APKs and publish:
+#        - a versioned release (e.g. 32.85-piped) with the APKs
+#        - the "latest" release with fixed file names + smarttube_piped.json, which the
+#          app's built-in updater reads (see smarttubetv/src/stpiped/res/values/update_urls.xml)
+#
+# A push to piped that bumps the fork revision (last digit of the stpiped versionCode in
+# smarttubetv/build.gradle) releases too; other pushes only get a test build.
+#
+# Secrets: KEYSTORE_BASE64 (the .jks, base64), KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD.
+
+name: SmartTube Piped release
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: "Release even if this versionCode was already released"
+        type: boolean
+        default: false
+  push:
+    branches: [piped]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: piped-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: https://github.com/yuliskov/SmartTube.git
+  REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: piped
+          fetch-depth: 0
+
+      - name: Rebase onto the newest upstream stable release
+        id: rebase
+        run: |
+          git config user.name "dcdude71"
+          git config user.email "dcdude71@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM"
+          git fetch --quiet --tags upstream
+
+          stable_tags=$(git tag --list | grep -E '^[0-9]+\.[0-9]+s$' | sort -V)
+          latest=$(echo "$stable_tags" | tail -1)
+          # Current base: the newest stable tag the branch already contains
+          base=""
+          for t in $(echo "$stable_tags" | tac); do
+            if git merge-base --is-ancestor "$t" HEAD; then base=$t; break; fi
+          done
+          echo "Current base: $base, newest upstream stable: $latest"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$latest" ] && [ "$latest" != "$base" ]; then
+            echo "Rebasing onto $latest"
+            if ! git rebase --onto "$latest" "$base" piped; then
+              git rebase --abort || true
+              echo "::error::The fork's patches don't apply to $latest. Fix by hand: git rebase --onto $latest $base piped"
+              exit 1
+            fi
+            git push --force-with-lease origin piped
+            echo "base=$latest" >> "$GITHUB_OUTPUT"
+            echo "rebased=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Work out the version
+        id: version
+        run: |
+          code=$(grep -m1 -E '^\s*versionCode [0-9]+' smarttubetv/build.gradle | grep -oE '[0-9]+')
+          name=$(grep -m1 -E '^\s*versionName "' smarttubetv/build.gradle | grep -oE '"[^"]+"' | tr -d '"')
+          rev=$(grep -m1 -oE 'versionCode android\.defaultConfig\.versionCode \* 10 \+ [0-9]+' smarttubetv/build.gradle | grep -oE '[0-9]+$')
+          fork_code=$((code * 10 + rev))
+          tag="${name}-piped"
+          [ "$rev" != "0" ] && tag="${tag}.${rev}"
+          echo "code=$fork_code" >> "$GITHUB_OUTPUT"
+          echo "name=${name}-piped" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "versionCode $fork_code, release tag $tag"
+
+          if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1 && [ "${{ inputs.force_release }}" != "true" ]; then
+            if [ "${{ github.event_name }}" = "push" ]; then
+              echo "Release $tag exists: test build only (bump the fork revision to release)."
+              echo "needed=build-only" >> "$GITHUB_OUTPUT"
+            else
+              echo "Release $tag exists: nothing to do."
+              echo "needed=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Check out submodules
+        if: steps.version.outputs.needed != 'false'
+        run: git submodule update --init --recursive --depth 1
+
+      - uses: actions/setup-java@v4
+        if: steps.version.outputs.needed != 'false'
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up signing
+        if: steps.version.outputs.needed == 'true'
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          cat > keystore.properties <<EOF
+          storeFile=$RUNNER_TEMP/release.jks
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          EOF
+
+      - name: Build
+        if: steps.version.outputs.needed != 'false'
+        run: |
+          task=assembleStpipedDebug
+          [ "${{ steps.version.outputs.needed }}" = "true" ] && task=assembleStpipedRelease
+          ./gradlew --no-daemon -q ":smarttubetv:$task"
+          rm -f keystore.properties
+
+      - name: Publish
+        if: steps.version.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NAME: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          mkdir -p out
+          for abi in armeabi-v7a arm64-v8a x86 universal; do
+            cp smarttubetv/build/outputs/apk/stpiped/release/SmartTube_piped_*_"$abi".apk "out/smarttube_piped_$abi.apk"
+          done
+          base_url="https://github.com/$REPO/releases/download/latest"
+          upstream="${{ steps.rebase.outputs.base }}"
+          jq -n --arg u "$base_url" --arg name "$NAME" --argjson code "$CODE" --arg up "$upstream" '{
+            package: {
+              downloadUrlList: [$u + "/smarttube_piped_armeabi-v7a.apk"],
+              "downloadUrlList_arm64-v8a": [$u + "/smarttube_piped_arm64-v8a.apk"],
+              downloadUrlList_x86: [$u + "/smarttube_piped_x86.apk"]
+            },
+            ($name): {
+              versionCode: $code,
+              changelog: ["SmartTube " + $up + " with Piped subscription sync"]
+            }
+          }' > out/smarttube_piped.json
+          cat out/smarttube_piped.json
+
+          notes="SmartTube $upstream (upstream stable) with Piped subscription sync. Install the APK for your device (most Android TV boxes: arm64-v8a)."
+
+          # Versioned release, for history
+          gh release delete "$TAG" --repo "$REPO" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" out/smarttube_piped_*.apk --repo "$REPO" --target piped \
+            --title "SmartTube Piped $NAME" --notes "$notes"
+
+          # "latest" release: fixed names, read by the in-app updater
+          if ! gh release view latest --repo "$REPO" >/dev/null 2>&1; then
+            gh release create latest --repo "$REPO" --target piped --prerelease \
+              --title "Latest build (used by the in-app updater)" \
+              --notes "Always the newest build. The app checks smarttube_piped.json here for updates."
+          fi
+          gh release upload latest out/* --repo "$REPO" --clobber
