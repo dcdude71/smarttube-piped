@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The fork's own update manifest, published by .github/workflows/piped-release.yml -->
+    <string-array name="update_urls">
+        <item>https://github.com/dcdude71/smarttube-piped/releases/download/latest/smarttube_piped.json</item>
+    </string-array>
+</resources>
