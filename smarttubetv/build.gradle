@@ -167,6 +167,14 @@ android {
             applicationId "org.smarttube.stable"
             targetSdkVersion project.properties.compileSdkVersion
         }
+        stpiped { // fork: local subscriptions synced with Piped, installs next to the official app
+            applicationId "io.github.dcdude71.smarttube.piped"
+            targetSdkVersion project.properties.compileSdkVersion
+            matchingFallbacks = ['ststable'] // libraries use their stable flavor
+            // Upstream versionCode x10 + fork revision (bump the last digit for fork-only fixes)
+            versionCode android.defaultConfig.versionCode * 10 + 0
+            versionNameSuffix "-piped"
+        }
         stfdroid {
             applicationId "app.smarttube.fdroid"
             minSdkVersion 21
