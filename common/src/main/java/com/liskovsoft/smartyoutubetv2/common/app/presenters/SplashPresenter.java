@@ -117,6 +117,7 @@ public class SplashPresenter extends BasePresenter<SplashView> {
     }
 
     private void runBackgroundTasks() {
+        com.liskovsoft.smartyoutubetv2.common.piped.PipedSync.instance(getContext()).start(); // Piped sync (fork)
         enableHistoryIfNeeded();
         Utils.updateChannels(getContext());
         GDriveBackupWorker.schedule(getContext());
