@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: piped
           fetch-depth: 0
@@ -56,7 +56,9 @@ jobs:
           git config user.name "dcdude71"
           git config user.email "dcdude71@users.noreply.github.com"
           git remote add upstream "$UPSTREAM"
-          git fetch --quiet --tags upstream
+          # --force: upstream also has a "latest" tag, which clashes with this fork's own
+          # "latest" release tag. Only local tags change; they are never pushed.
+          git fetch --quiet --force --tags upstream
 
           stable_tags=$(git tag --list | grep -E '^[0-9]+\.[0-9]+s$' | sort -V)
           latest=$(echo "$stable_tags" | tail -1)
