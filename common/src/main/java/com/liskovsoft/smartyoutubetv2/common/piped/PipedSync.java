@@ -28,15 +28,15 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Two-way sync between SmartTube's local subscriptions (used when no Google account is signed in)
- * and a Piped account.
+ * Two-way sync between SmartTube's local subscriptions and playlists (used when no Google account
+ * is signed in) and a Piped account. Playlists are handled by {@link PipedPlaylistSync}.
  *
  * Works as a three-way merge: the local list, the Piped list and the list as it was after the
  * last successful sync ("snapshot"). Whatever was added or removed on one side since the snapshot
  * is applied to the other side. The first sync merges both lists without removing anything.
  *
  * Runs at app start, every {@link #INTERVAL_MINUTES} minutes while the app is running, and within
- * {@link #LOCAL_CHECK_SECONDS} seconds of a subscription change on the TV.
+ * {@link #LOCAL_CHECK_SECONDS} seconds of a subscription or playlist change on the TV.
  */
 public final class PipedSync {
     private static final String TAG = "PipedSync";
@@ -62,11 +62,13 @@ public final class PipedSync {
     private final SharedPreferences mPrefs;
     private final ScheduledExecutorService mExecutor = Executors.newSingleThreadScheduledExecutor();
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private final PipedPlaylistSync mPlaylistSync;
     private boolean mStarted;
 
     private PipedSync(Context context) {
         mContext = context.getApplicationContext();
         mPrefs = mContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        mPlaylistSync = new PipedPlaylistSync(mPrefs);
     }
 
     public static synchronized PipedSync instance(Context context) {
@@ -117,6 +119,7 @@ public final class PipedSync {
                         .putBoolean(KEY_ENABLED, true)
                         .remove(KEY_SNAPSHOT) // new account: first sync merges, never deletes
                         .apply();
+                mPlaylistSync.reset();
                 message = mContext.getString(R.string.piped_login_ok, username) + "\n" + syncSafely();
             } catch (IOException e) {
                 message = mContext.getString(R.string.piped_login_failed, e.getMessage());
@@ -132,6 +135,7 @@ public final class PipedSync {
                 .remove(KEY_LAST_SYNC)
                 .remove(KEY_LAST_RESULT)
                 .apply();
+        mPlaylistSync.reset();
     }
 
     public boolean isEnabled() {
@@ -260,13 +264,30 @@ public final class PipedSync {
         // Written only after every call succeeded: a failed sync is simply redone next time
         writeSnapshot(result);
 
-        return mContext.getString(R.string.piped_sync_ok, result.size(), pulled, removedHere, pushed, removedThere);
+        String message = mContext.getString(R.string.piped_sync_ok, result.size(), pulled, removedHere, pushed, removedThere);
+
+        // Playlists: a failure there doesn't undo the subscription sync above
+        try {
+            PipedPlaylistSync.Result playlists = mPlaylistSync.sync(api);
+            message += "\n" + mContext.getString(R.string.piped_playlist_sync_ok,
+                    playlists.playlists, playlists.fromPiped, playlists.toPiped);
+        } catch (PipedApi.PipedException e) {
+            if (e.authError) {
+                throw e;
+            }
+            message += "\n" + mContext.getString(R.string.piped_playlist_sync_failed, e.getMessage());
+        } catch (Exception e) {
+            Log.e(TAG, "Playlist sync failed", e);
+            message += "\n" + mContext.getString(R.string.piped_playlist_sync_failed, e.getMessage());
+        }
+
+        return message;
     }
 
-    /** True when the TV's subscriptions differ from the last synced list. */
+    /** True when the TV's subscriptions or playlists differ from the last synced state. */
     private boolean hasLocalChanges() {
         Set<String> snapshot = readSnapshot();
-        return snapshot == null || !snapshot.equals(channelIds(getLocalSubscriptions()));
+        return snapshot == null || !snapshot.equals(channelIds(getLocalSubscriptions())) || mPlaylistSync.hasLocalChanges();
     }
 
     private static Set<String> channelIds(ItemGroup group) {
