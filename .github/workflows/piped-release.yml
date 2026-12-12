@@ -162,12 +162,12 @@ jobs:
             },
             ($name): {
               versionCode: $code,
-              changelog: ["SmartTube " + $up + " with Piped subscription sync"]
+              changelog: ["SmartTube " + $up + " with Piped subscription and playlist sync"]
             }
           }' > out/smarttube_piped.json
           cat out/smarttube_piped.json
 
-          notes="SmartTube $upstream (upstream stable) with Piped subscription sync. Install the APK for your device (most Android TV boxes: arm64-v8a)."
+          notes="SmartTube $upstream (upstream stable) with Piped subscription and playlist sync. Install the APK for your device (most Android TV boxes: arm64-v8a)."
 
           # Versioned release, for history
           gh release delete "$TAG" --repo "$REPO" --yes --cleanup-tag 2>/dev/null || true
