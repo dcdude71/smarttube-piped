@@ -1,7 +1,8 @@
-# SmartTube Piped: follow upstream stable releases automatically.
+# SmartTube Piped: follow upstream releases (beta and stable) automatically.
 #
 # Daily (and on demand):
-#   1. Find the newest upstream stable tag (like 32.80s) in yuliskov/SmartTube.
+#   1. Find the newest upstream release tag in yuliskov/SmartTube: betas are tagged like 32.97,
+#      stables like 32.97s (the same code plus README changes). Betas get YouTube fixes first.
 #   2. If the branch isn't based on it yet, rebase the fork's commits onto it and push.
 #      A rebase conflict fails the run (GitHub emails the repo owner); nothing is released
 #      and TVs stay on the last good version.
@@ -50,7 +51,7 @@ jobs:
           ref: piped
           fetch-depth: 0
 
-      - name: Rebase onto the newest upstream stable release
+      - name: Rebase onto the newest upstream release
         id: rebase
         run: |
           git config user.name "dcdude71"
@@ -60,14 +61,15 @@ jobs:
           # "latest" release tag. Only local tags change; they are never pushed.
           git fetch --quiet --force --tags upstream
 
-          stable_tags=$(git tag --list | grep -E '^[0-9]+\.[0-9]+s$' | sort -V)
-          latest=$(echo "$stable_tags" | tail -1)
-          # Current base: the newest stable tag the branch already contains
+          # sort -V puts 32.97 (beta) before 32.97s (stable) before 32.98 (next beta)
+          release_tags=$(git tag --list | grep -E '^[0-9]+\.[0-9]+s?$' | sort -V)
+          latest=$(echo "$release_tags" | tail -1)
+          # Current base: the newest release tag the branch already contains
           base=""
-          for t in $(echo "$stable_tags" | tac); do
+          for t in $(echo "$release_tags" | tac); do
             if git merge-base --is-ancestor "$t" HEAD; then base=$t; break; fi
           done
-          echo "Current base: $base, newest upstream stable: $latest"
+          echo "Current base: $base, newest upstream release: $latest"
           echo "base=$base" >> "$GITHUB_OUTPUT"
 
           if [ -n "$latest" ] && [ "$latest" != "$base" ]; then
@@ -167,7 +169,8 @@ jobs:
           }' > out/smarttube_piped.json
           cat out/smarttube_piped.json
 
-          notes="SmartTube $upstream (upstream stable) with Piped subscription and playlist sync. Install the APK for your device (most Android TV boxes: arm64-v8a)."
+          channel=beta; case "$upstream" in *s) channel=stable ;; esac
+          notes="SmartTube $upstream (upstream $channel) with Piped subscription and playlist sync. Install the APK for your device (most Android TV boxes: arm64-v8a)."
 
           # Versioned release, for history
           gh release delete "$TAG" --repo "$REPO" --yes --cleanup-tag 2>/dev/null || true
