@@ -5,8 +5,8 @@ subscriptions with a [Piped](https://github.com/TeamPiped/Piped) account, so the
 ([LibreTube](https://github.com/libre-tube/LibreTube)) and the Piped web page share one
 subscription list, without a Google account.
 
-Everything else is stock SmartTube. This fork follows SmartTube's **stable** releases and is
-rebuilt automatically when a new one comes out.
+Everything else is stock SmartTube. This fork follows SmartTube's **beta** releases (which get
+YouTube fixes first) as well as its stable ones, and is rebuilt automatically when a new one comes out.
 
 > Not affiliated with SmartTube or Piped. Please report problems with the sync here, not to the
 > SmartTube project.
@@ -48,7 +48,7 @@ The fork is kept small so it can follow upstream with little effort:
   last sync, so it knows which side added or removed a channel.
 - Three lines in upstream files: the settings entry, the start-up hook and the `stpiped` build
   variant (own app id, name and update URL).
-- `.github/workflows/piped-release.yml`: daily, checks for a new upstream stable release,
+- `.github/workflows/piped-release.yml`: daily, checks for a new upstream release (beta or stable),
   rebases the fork onto it, builds the signed APKs and publishes them with the update manifest.
 
 Build locally with JDK 17: `./gradlew :smarttubetv:assembleStpipedDebug`.
