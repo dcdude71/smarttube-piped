@@ -1,9 +1,9 @@
 # SmartTube Piped
 
 An unofficial fork of [SmartTube](https://github.com/yuliskov/SmartTube) that syncs your
-subscriptions with a [Piped](https://github.com/TeamPiped/Piped) account, so the TV, your phone
-([LibreTube](https://github.com/libre-tube/LibreTube)) and the Piped web page share one
-subscription list, without a Google account.
+subscriptions and playlists with a [Piped](https://github.com/TeamPiped/Piped) account, so the TV,
+your phone ([LibreTube](https://github.com/libre-tube/LibreTube)) and the Piped web page share the
+same channels and playlists, without a Google account.
 
 Everything else is stock SmartTube. This fork follows SmartTube's **beta** releases (which get
 YouTube fixes first) as well as its stable ones, and is rebuilt automatically when a new one comes out.
@@ -24,7 +24,7 @@ Updates arrive through SmartTube's built-in updater, from this repository's rele
 ## Set up the sync
 
 1. Don't sign in to a Google account in SmartTube Piped. The sync uses SmartTube's local
-   subscriptions, which it only uses when no Google account is signed in.
+   subscriptions and playlists, which it only uses when no Google account is signed in.
 2. Open **Settings → Piped sync → Log in to a Piped server** and enter your Piped **API** URL
    (for example `https://pipedapi.example.com`), username and password.
 
@@ -34,7 +34,11 @@ The first sync merges both lists and never removes anything. After that:
 - Changes made in Piped (web page, LibreTube) reach the TV at app start, every 30 minutes,
   or right away with **Settings → Piped sync → Sync now**.
 
-Only subscriptions are synced. Playlists and watch history are not.
+Playlists you create in SmartTube Piped sync the same way: creating, renaming and deleting
+playlists, and adding and removing videos. Saved YouTube playlists stay on the TV only. A playlist that exists on both sides with the same name is merged on the first sync. Video
+order isn't synced: new videos go to the top on the TV and to the end in Piped.
+
+Watch history and playback positions are not synced.
 
 The Piped API must be reachable without an extra login page in front of it (such as Cloudflare
 Access): the app only sends Piped's own login token.
@@ -45,7 +49,7 @@ The fork is kept small so it can follow upstream with little effort:
 
 - `common/src/main/java/.../common/piped/`: the Piped API client, the sync and the settings
   screen. The sync is a three-way merge of the TV's list, the Piped list and the list after the
-  last sync, so it knows which side added or removed a channel.
+  last sync, so it knows which side added or removed a channel, playlist or video.
 - Three lines in upstream files: the settings entry, the start-up hook and the `stpiped` build
   variant (own app id, name and update URL).
 - `.github/workflows/piped-release.yml`: daily, checks for a new upstream release (beta or stable),
