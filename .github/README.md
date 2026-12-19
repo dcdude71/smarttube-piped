@@ -35,8 +35,9 @@ The first sync merges both lists and never removes anything. After that:
   or right away with **Settings → Piped sync → Sync now**.
 
 Playlists you create in SmartTube Piped sync the same way: creating, renaming and deleting
-playlists, and adding and removing videos. Saved YouTube playlists stay on the TV only. A playlist that exists on both sides with the same name is merged on the first sync. Video
-order isn't synced: new videos go to the top on the TV and to the end in Piped.
+playlists, and adding and removing videos. Saved YouTube playlists stay on the TV only. A
+playlist that exists on both sides with the same name is merged on the first sync. Video order
+isn't synced: new videos go to the top on the TV and to the end in Piped.
 
 Watch history and playback positions are not synced.
 
