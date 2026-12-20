@@ -45,6 +45,12 @@ with the watch history endpoints of [youtube-sync](https://github.com/dcdude71/y
 (patch 0003); on a standard Piped instance it does nothing. History from Piped is not shown on
 the TV, and playback positions are not synced.
 
+**Proposed Categories** is a sidebar section with themes learned from your watch history, each
+row holding videos you haven't watched yet. It needs the themes service of
+[youtube-sync](https://github.com/dcdude71/youtube-sync) next to your Piped backend. The section
+loads the themes each time you open it. To drop a theme, long-press one of its videos and choose
+**Hide**: a new theme takes its place.
+
 The Piped API must be reachable without an extra login page in front of it (such as Cloudflare
 Access): the app only sends Piped's own login token.
 
@@ -55,8 +61,9 @@ The fork is kept small so it can follow upstream with little effort:
 - `common/src/main/java/.../common/piped/`: the Piped API client, the sync and the settings
   screen. The sync is a three-way merge of the TV's list, the Piped list and the list after the
   last sync, so it knows which side added or removed a channel, playlist or video.
-- Three lines in upstream files: the settings entry, the start-up hook and the `stpiped` build
-  variant (own app id, name and update URL).
+- A few single lines in upstream files: the settings entry, the start-up hook, the `stpiped`
+  build variant (own app id, name and update URL), and the Proposed Categories section and its
+  Hide menu entry.
 - `.github/workflows/piped-release.yml`: daily, checks for a new upstream release (beta or stable),
   rebases the fork onto it, builds the signed APKs and publishes them with the update manifest.
 
