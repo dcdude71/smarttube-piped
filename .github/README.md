@@ -39,7 +39,11 @@ playlists, and adding and removing videos. Saved YouTube playlists stay on the T
 playlist that exists on both sides with the same name is merged on the first sync. Video order
 isn't synced: new videos go to the top on the TV and to the end in Piped.
 
-Watch history and playback positions are not synced.
+Videos you watch on the TV are added to your Piped watch history, one way: within a minute
+while the app is open, for videos watched past the first 10 seconds. This needs a Piped backend
+with the watch history endpoints of [youtube-sync](https://github.com/dcdude71/youtube-sync)
+(patch 0003); on a standard Piped instance it does nothing. History from Piped is not shown on
+the TV, and playback positions are not synced.
 
 The Piped API must be reachable without an extra login page in front of it (such as Cloudflare
 Access): the app only sends Piped's own login token.
