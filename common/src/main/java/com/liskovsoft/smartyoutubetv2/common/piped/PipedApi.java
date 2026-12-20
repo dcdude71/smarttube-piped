@@ -205,6 +205,15 @@ final class PipedApi {
         }
     }
 
+    /** Adds or updates watch history entries (Piped fork endpoint, youtube-sync patch 0003). */
+    void addHistory(JSONArray entries) throws IOException {
+        try {
+            request("POST", "/history", new JSONObject().put("entries", entries));
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
     /** Removes the video at this position (Piped can only remove by position). */
     void removeFromPlaylist(String playlistId, int index) throws IOException {
         try {
