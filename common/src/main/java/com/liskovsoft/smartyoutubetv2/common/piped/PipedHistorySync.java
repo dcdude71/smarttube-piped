@@ -38,7 +38,11 @@ final class PipedHistorySync {
         long now = System.currentTimeMillis();
 
         try {
+            // SmartTube keeps its states oldest first; entries sent together are spaced a second apart in that
+            // order, so they keep it in the history (SmartTube doesn't store when a video was watched).
+            int index = 0;
             for (VideoStateService.State state : states) {
+                index++;
                 Video video = state.video;
                 if (video == null || video.videoId == null || state.positionMs < MIN_POSITION_MS) {
                     continue;
@@ -47,7 +51,7 @@ final class PipedHistorySync {
                 if (sent.has(video.videoId) && Math.abs(sent.getLong(video.videoId) - position) < MOVED_SECONDS) {
                     continue;
                 }
-                entries.put(toEntry(video, state, position, now));
+                entries.put(toEntry(video, state, position, now - (states.size() - index) * 1000L));
                 if (entries.length() >= MAX_PER_REQUEST) {
                     break;
                 }
@@ -93,11 +97,11 @@ final class PipedHistorySync {
         mPrefs.edit().remove(KEY_SENT).apply();
     }
 
-    private static JSONObject toEntry(Video video, VideoStateService.State state, long position, long now)
+    private static JSONObject toEntry(Video video, VideoStateService.State state, long position, long watchedAt)
             throws JSONException {
         JSONObject entry = new JSONObject()
                 .put("videoId", video.videoId)
-                .put("watchedAt", now)
+                .put("watchedAt", watchedAt)
                 .put("currentTime", position);
         long durationMs = state.durationMs > 0 ? state.durationMs : video.getDurationMs();
         if (durationMs > 0) {
