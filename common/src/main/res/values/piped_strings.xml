@@ -21,5 +21,12 @@
     <string name="piped_history_sync_failed">Watch history sync failed: %1$s</string>
     <string name="piped_playlist_sync_failed">Playlist sync failed: %1$s</string>
     <string name="piped_sync_failed">Sync failed: %1$s</string>
+    <string name="piped_themes_title">Proposed Categories</string>
+    <string name="piped_themes_login">Log in to Piped (Settings › Piped sync) to see proposed categories</string>
+    <string name="piped_themes_pending">Your proposed categories are being prepared from your watch history. Come back in a few minutes.</string>
+    <string name="piped_themes_none">No proposed categories yet: they appear once you\'ve watched a few videos on similar subjects</string>
+    <string name="piped_themes_failed">Proposed categories unavailable: %1$s</string>
+    <string name="piped_themes_hide">Hide \"%1$s\"</string>
+    <string name="piped_themes_hidden">Category hidden</string>
     <string name="piped_sync_auth_error">Piped login expired: log in again</string>
 </resources>

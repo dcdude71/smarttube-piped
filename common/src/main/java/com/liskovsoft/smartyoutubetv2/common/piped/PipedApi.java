@@ -206,6 +206,19 @@ final class PipedApi {
     }
 
     /** Adds or updates watch history entries (Piped fork endpoint, youtube-sync patch 0003). */
+    /** Viewing themes from the themes service (dcdude71/youtube-sync themes/), on the API hostname. */
+    JSONObject getThemes() throws IOException {
+        try {
+            return new JSONObject(request("GET", "/themes", null));
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    void hideTheme(String themeId) throws IOException {
+        request("POST", "/themes/" + themeId + "/hide", null);
+    }
+
     void addHistory(JSONArray entries) throws IOException {
         try {
             request("POST", "/history", new JSONObject().put("entries", entries));
