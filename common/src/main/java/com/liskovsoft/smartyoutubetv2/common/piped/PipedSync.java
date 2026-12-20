@@ -13,14 +13,17 @@ import androidx.annotation.Nullable;
 import com.liskovsoft.mediaserviceinterfaces.data.ItemGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.ItemGroup.Item;
 import com.liskovsoft.smartyoutubetv2.common.R;
+import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.youtubeapi.channelgroups.ChannelGroupServiceImpl;
 
 import java.io.IOException;
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
@@ -63,12 +66,14 @@ public final class PipedSync {
     private final ScheduledExecutorService mExecutor = Executors.newSingleThreadScheduledExecutor();
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final PipedPlaylistSync mPlaylistSync;
+    private final PipedHistorySync mHistorySync;
     private boolean mStarted;
 
     private PipedSync(Context context) {
         mContext = context.getApplicationContext();
         mPrefs = mContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         mPlaylistSync = new PipedPlaylistSync(mPrefs);
+        mHistorySync = new PipedHistorySync(mPrefs);
     }
 
     public static synchronized PipedSync instance(Context context) {
@@ -96,6 +101,9 @@ public final class PipedSync {
             try {
                 if (isEnabled() && isLoggedIn() && hasLocalChanges()) {
                     Log.d(TAG, syncSafely());
+                }
+                if (isEnabled() && isLoggedIn()) {
+                    pushHistory();
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Local change check failed", e);
@@ -136,6 +144,7 @@ public final class PipedSync {
                 .remove(KEY_LAST_RESULT)
                 .apply();
         mPlaylistSync.reset();
+        mHistorySync.forget();
     }
 
     public boolean isEnabled() {
@@ -281,7 +290,43 @@ public final class PipedSync {
             message += "\n" + mContext.getString(R.string.piped_playlist_sync_failed, e.getMessage());
         }
 
+        // Watch history, one way: a failure there doesn't undo the syncs above
+        try {
+            int sent = mHistorySync.push(api, getLocalStates());
+            message += "\n" + mContext.getString(R.string.piped_history_sync_ok, sent);
+        } catch (PipedApi.PipedException e) {
+            if (e.authError) {
+                throw e;
+            }
+            message += "\n" + mContext.getString(R.string.piped_history_sync_failed, e.getMessage());
+        } catch (Exception e) {
+            Log.e(TAG, "History sync failed", e);
+            message += "\n" + mContext.getString(R.string.piped_history_sync_failed, e.getMessage());
+        }
+
         return message;
+    }
+
+    /** Sends new watch history, if any, without the rest of the sync. */
+    private synchronized void pushHistory() {
+        List<VideoStateService.State> states = getLocalStates();
+        if (!mHistorySync.hasChanges(states)) {
+            return;
+        }
+        try {
+            int sent = mHistorySync.push(new PipedApi(getApiUrl(), mPrefs.getString(KEY_TOKEN, null)), states);
+            Log.d(TAG, "History: " + sent + " sent");
+        } catch (Exception e) { // retried at the next check
+            Log.e(TAG, "History push failed", e);
+        }
+    }
+
+    private List<VideoStateService.State> getLocalStates() {
+        try {
+            return new ArrayList<>(VideoStateService.instance(mContext).getStates());
+        } catch (RuntimeException e) { // the list changed while being copied: try again next time
+            return new ArrayList<>();
+        }
     }
 
     /** True when the TV's subscriptions or playlists differ from the last synced state. */
