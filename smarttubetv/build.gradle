@@ -172,7 +172,7 @@ android {
             targetSdkVersion project.properties.compileSdkVersion
             matchingFallbacks = ['ststable'] // libraries use their stable flavor
             // Upstream versionCode x10 + fork revision (bump the last digit for fork-only fixes)
-            versionCode android.defaultConfig.versionCode * 10 + 1
+            versionCode android.defaultConfig.versionCode * 10 + 2
             versionNameSuffix "-piped"
         }
         stfdroid {

@@ -95,6 +95,7 @@ public final class PipedSync {
             return;
         }
         mStarted = true;
+        PipedThemes.enableSectionOnce(mContext, mPrefs);
         mExecutor.scheduleWithFixedDelay(() -> {
             if (isEnabled() && isLoggedIn()) {
                 String result = syncSafely();
@@ -198,6 +199,11 @@ public final class PipedSync {
 
     public void setEnabled(boolean enabled) {
         mPrefs.edit().putBoolean(KEY_ENABLED, enabled).apply();
+    }
+
+    /** A client with the saved login, or null when not logged in. */
+    PipedApi api() {
+        return isLoggedIn() ? new PipedApi(getApiUrl(), mPrefs.getString(KEY_TOKEN, null)) : null;
     }
 
     public boolean isLoggedIn() {
