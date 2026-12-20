@@ -1,13 +1,17 @@
 package com.liskovsoft.smartyoutubetv2.common.piped;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.liskovsoft.mediaserviceinterfaces.data.ItemGroup;
@@ -53,6 +57,8 @@ public final class PipedSync {
     private static final String KEY_LAST_RESULT = "last_result";
     private static final long INTERVAL_MINUTES = 30;
     private static final long LOCAL_CHECK_SECONDS = 60;
+    private static final long FIRST_CHECK_SECONDS = 15;
+    private static final long LEAVE_DELAY_SECONDS = 3; // lets the player save its last position first
 
     public interface Callback {
         void onResult(String message);
@@ -108,7 +114,46 @@ public final class PipedSync {
             } catch (Exception e) {
                 Log.e(TAG, "Local change check failed", e);
             }
-        }, LOCAL_CHECK_SECONDS, LOCAL_CHECK_SECONDS, TimeUnit.SECONDS);
+        }, FIRST_CHECK_SECONDS, LOCAL_CHECK_SECONDS, TimeUnit.SECONDS);
+
+        // Leaving a screen (closing the player, leaving the app): send history now, while the network is
+        // still allowed. Once the TV sleeps, Android blocks the app's network until it is opened again.
+        if (mContext instanceof Application) {
+            ((Application) mContext).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+                @Override
+                public void onActivityPaused(@NonNull Activity activity) {
+                    mExecutor.schedule(() -> {
+                        if (isEnabled() && isLoggedIn()) {
+                            pushHistory();
+                        }
+                    }, LEAVE_DELAY_SECONDS, TimeUnit.SECONDS);
+                }
+
+                @Override
+                public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {
+                }
+
+                @Override
+                public void onActivityStarted(@NonNull Activity activity) {
+                }
+
+                @Override
+                public void onActivityResumed(@NonNull Activity activity) {
+                }
+
+                @Override
+                public void onActivityStopped(@NonNull Activity activity) {
+                }
+
+                @Override
+                public void onActivitySaveInstanceState(@NonNull Activity activity, @NonNull Bundle outState) {
+                }
+
+                @Override
+                public void onActivityDestroyed(@NonNull Activity activity) {
+                }
+            });
+        }
     }
 
     public void syncNow(Callback callback) {
