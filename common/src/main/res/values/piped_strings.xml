@@ -17,6 +17,8 @@
     <string name="piped_never_synced">Not synced yet</string>
     <string name="piped_sync_ok">%1$d subscriptions. From Piped: +%2$d −%3$d. To Piped: +%4$d −%5$d</string>
     <string name="piped_playlist_sync_ok">%1$d playlists. Changes from Piped: %2$d. To Piped: %3$d</string>
+    <string name="piped_history_sync_ok">Watch history: %1$d sent</string>
+    <string name="piped_history_sync_failed">Watch history sync failed: %1$s</string>
     <string name="piped_playlist_sync_failed">Playlist sync failed: %1$s</string>
     <string name="piped_sync_failed">Sync failed: %1$s</string>
     <string name="piped_sync_auth_error">Piped login expired: log in again</string>
