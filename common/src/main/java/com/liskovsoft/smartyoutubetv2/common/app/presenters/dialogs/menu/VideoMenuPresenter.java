@@ -184,6 +184,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
 
         appendReturnToBackgroundVideoButton();
+        com.liskovsoft.smartyoutubetv2.common.piped.PipedThemes.appendHideButton(getContext(), mDialogPresenter, mVideo); // Proposed Categories (fork)
 
         for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
             MenuAction menuAction = mMenuMapping.get(menuItem);
@@ -205,6 +206,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
 
         appendReturnToBackgroundVideoButton();
+        com.liskovsoft.smartyoutubetv2.common.piped.PipedThemes.appendHideButton(getContext(), mDialogPresenter, mVideo); // Proposed Categories (fork)
 
         for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
             MenuAction menuAction = mMenuMapping.get(menuItem);
